@@ -43,7 +43,8 @@ private fun TransactionItem(transaction: Transaction) {
     val dateFormat = SimpleDateFormat("MMM d, hh:mm a", Locale.getDefault())
     val dateString = dateFormat.format(Date(transaction.timestamp))
 
-    val icon = when (transaction.subCategory.lowercase()) {
+    val subCat = transaction.subCategory
+    val icon = when (subCat.lowercase(Locale.getDefault())) {
         "food" -> Icons.Default.ShoppingCart
         "housing", "rent" -> Icons.Default.Home
         else -> Icons.Default.AttachMoney
@@ -72,7 +73,7 @@ private fun TransactionItem(transaction: Transaction) {
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = transaction.subCategory.ifEmpty { transaction.category.name },
+                text = subCat.ifEmpty { transaction.category.name },
                 color = TextPrimary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium

@@ -11,6 +11,7 @@ import com.example.pbd.data.repository.NotificationRepository
 import com.example.pbd.ui.screens.expense.ExpenseViewModel
 import com.example.pbd.ui.screens.auth.AuthViewModel
 import com.example.pbd.ui.screens.dashboard.DashboardViewModel
+import com.example.pbd.ui.screens.dashboard.SpendingBreakdownViewModel
 import com.example.pbd.ui.screens.goal.GoalDetailViewModel
 import com.example.pbd.ui.screens.income.IncomeViewModel
 import com.example.pbd.ui.screens.notifications.NotificationViewModel
@@ -52,5 +53,6 @@ val appModule = module {
     viewModel { GoalDetailViewModel(get(), get(), get()) }
     viewModel { NotificationViewModel(get(), get()) }
     viewModel { TransactionHistoryViewModel(get(), get()) }
+    viewModel { SpendingBreakdownViewModel(get(), get()) }
 }
 

@@ -36,6 +36,7 @@ object NotificationHelper {
     private const val ID_RECURRING_AUTO     = 1003
     private const val ID_DAILY_SUMMARY      = 1004
     private const val ID_WEEKLY_REPORT      = 1005
+    private const val ID_DAILY_REMINDER     = 1006
     // Goal notifications use dynamic IDs per goal to allow multiple concurrently.
 
     // ── Channel creation ───────────────────────────────────────────────────────
@@ -202,6 +203,17 @@ object NotificationHelper {
             CHANNEL_SUMMARIES,
             "📊 Today's Spending Summary",
             "You made $txCount transaction${if (txCount == 1) "" else "s"} totalling LKR %,.0f today.".format(totalSpent)
+        )
+    }
+
+    fun notifyDailyReminder(context: Context) {
+        notify(
+            context,
+            ID_DAILY_REMINDER,
+            CHANNEL_SUMMARIES,
+            "✍️ Log Your Expenses",
+            "You haven't recorded any transactions today. Take a moment to log your expenses and stay on track!",
+            NotificationCompat.PRIORITY_DEFAULT
         )
     }
 

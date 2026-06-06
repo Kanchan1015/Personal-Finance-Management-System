@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.imeNestedScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -183,6 +185,7 @@ fun AddExpenseScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 32.dp)
@@ -457,6 +460,26 @@ fun AddExpenseScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            // Daily Option
+                            val isDaily = recurringInterval == "DAILY"
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isDaily) GradientStart else DarkBackground)
+                                    .border(1.dp, if (isDaily) Color.Transparent else DarkBorder, RoundedCornerShape(10.dp))
+                                    .clickable { recurringInterval = "DAILY" },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Daily",
+                                    color = if (isDaily) WhiteText else LabelGray,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+
                             // Weekly Option
                             val isWeekly = recurringInterval == "WEEKLY"
                             Box(
@@ -504,7 +527,9 @@ fun AddExpenseScreen(
                         val nextDateFormatted = remember(currentTimestamp, recurringInterval) {
                             val cal = java.util.Calendar.getInstance()
                             cal.timeInMillis = currentTimestamp
-                            if (recurringInterval == "WEEKLY") {
+                            if (recurringInterval == "DAILY") {
+                                cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+                            } else if (recurringInterval == "WEEKLY") {
                                 cal.add(java.util.Calendar.DAY_OF_YEAR, 7)
                             } else {
                                 cal.add(java.util.Calendar.MONTH, 1)

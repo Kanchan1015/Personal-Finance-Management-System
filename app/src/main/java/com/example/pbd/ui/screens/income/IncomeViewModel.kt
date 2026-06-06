@@ -127,7 +127,8 @@ class IncomeViewModel(
         amount: Double,
         currency: String,
         category: TransactionCategory,
-        subCategory: String = ""
+        subCategory: String = "",
+        timestamp: Long = System.currentTimeMillis()
     ) {
         if (amount <= 0.0) {
             _uiState.value = _uiState.value.copy(
@@ -182,7 +183,8 @@ class IncomeViewModel(
                     exchangeRate = resolvedExchangeRate,
                     baseAmountLKR = resolvedBaseAmountLKR,
                     category = category,
-                    subCategory = subCategory
+                    subCategory = subCategory,
+                    timestamp = timestamp
                 )
 
                 repository.saveIncome(incomeTransaction)

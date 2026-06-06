@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.Calendar
+import java.util.Locale
 
 data class DashboardUiState(
     val isLoading: Boolean = true,
@@ -28,7 +30,9 @@ data class DashboardUiState(
     val goalProgress: Float = 0f,
     val error: String? = null,
     val userName: String = "User",
-    val unreadNotificationsCount: Int = 0
+    val unreadNotificationsCount: Int = 0,
+    val committedExpenses: Double = 0.0,
+    val discretionaryExpenses: Double = 0.0
 )
 
 class DashboardViewModel(
@@ -102,6 +106,16 @@ class DashboardViewModel(
                     .sortedByDescending { it.second }
                     .toMap()
 
+                val committedExpenses = transactions
+                    .filter {
+                        it.type == TransactionType.EXPENSE &&
+                        (it.category == TransactionCategory.COMMITTED ||
+                         it.subCategory.lowercase(Locale.getDefault()) in setOf("home", "bills", "health"))
+                    }
+                    .sumOf { it.baseAmountLKR }
+
+                val discretionaryExpenses = expenses - committedExpenses
+
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
                     totalIncome = income,
@@ -110,6 +124,8 @@ class DashboardViewModel(
                     recentTransactions = transactions.take(5),
                     categoryBreakdown = categoryBreakdown,
                     incomeBreakdown = incomeBreakdown,
+                    committedExpenses = committedExpenses,
+                    discretionaryExpenses = discretionaryExpenses,
                     error = null
                 )
             }
@@ -159,4 +175,5 @@ class DashboardViewModel(
             }
         }
     }
+
 }

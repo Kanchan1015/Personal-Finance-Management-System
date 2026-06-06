@@ -21,6 +21,15 @@ import androidx.navigation.NavHostController
 import com.example.pbd.ui.screens.dashboard.components.*
 import com.example.pbd.ui.theme.*
 import com.example.pbd.navigation.Screen
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.example.pbd.data.model.Transaction
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.BorderStroke
 
 @Composable
 fun DashboardScreen(
@@ -117,6 +126,15 @@ fun DashboardScreen(
             )
         }
 
+
+
+        // Fixed vs. Variable Spending Ratio Card
+        SpendingRatioCard(
+            committed = uiState.committedExpenses,
+            discretionary = uiState.discretionaryExpenses,
+            navController = navController
+        )
+
         // Income overview
         if (uiState.incomeBreakdown.isNotEmpty()) {
             Row(
@@ -202,3 +220,134 @@ fun DashboardScreen(
         }
     }
 }
+
+@Composable
+fun SpendingRatioCard(committed: Double, discretionary: Double, navController: NavHostController) {
+    val total = committed + discretionary
+    val committedPercent = if (total > 0) (committed / total * 100).toInt() else 50
+    val discretionaryPercent = if (total > 0) 100 - committedPercent else 50
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = DarkCard)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Fixed vs. Variable Spending",
+                    color = TextPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Details",
+                    color = AccentPurple,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable {
+                        navController.navigate(Screen.SpendingBreakdown.route)
+                    }
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(TextHint.copy(alpha = 0.2f))
+            ) {
+                if (total > 0) {
+                    Box(
+                        modifier = Modifier
+                            .weight(if (committed > 0) committed.toFloat() else 0.01f)
+                            .fillMaxHeight()
+                            .background(AccentPurple)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(if (discretionary > 0) discretionary.toFloat() else 0.01f)
+                            .fillMaxHeight()
+                            .background(AccentOrange)
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .weight(0.5f)
+                            .fillMaxHeight()
+                            .background(AccentPurple)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(0.5f)
+                            .fillMaxHeight()
+                            .background(AccentOrange)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Fixed Expenses
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(AccentPurple)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Fixed Expenses ($committedPercent%%)",
+                            color = TextSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Text(
+                        text = "LKR %,.0f".format(committed),
+                        color = TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                // Variable Expenses
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(AccentOrange)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Variable Expenses ($discretionaryPercent%%)",
+                            color = TextSecondary,
+                            fontSize = 12.sp
+                        )
+                    }
+                    Text(
+                        text = "LKR %,.0f".format(discretionary),
+                        color = TextPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+

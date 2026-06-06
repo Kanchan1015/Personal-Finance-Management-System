@@ -58,6 +58,7 @@ private fun styleFor(type: String): NotifStyle = when (type) {
     "GOAL_DEADLINE"    -> NotifStyle(Icons.Default.Timer,          AccentOrange, "Goal Deadline")
     "DAILY_SUMMARY"    -> NotifStyle(Icons.Default.BarChart,       AccentPurple, "Daily Summary")
     "WEEKLY_REPORT"    -> NotifStyle(Icons.Default.CalendarMonth,  AccentBlue,   "Weekly Report")
+    "DAILY_REMINDER"   -> NotifStyle(Icons.Default.EditNote,       AccentPurple, "Expense Reminder")
     else               -> NotifStyle(Icons.Default.Notifications,  TextSecondary,"Notification")
 }
 

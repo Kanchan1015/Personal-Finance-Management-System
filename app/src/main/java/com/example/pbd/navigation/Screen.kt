@@ -16,4 +16,6 @@ sealed class Screen(val route: String) {
         fun createRoute(goalId: String) = "goal_detail/$goalId"
     }
     object NotificationCenter : Screen("notification_center")
+    object SpendingBreakdown : Screen("spending_breakdown")
 }
+

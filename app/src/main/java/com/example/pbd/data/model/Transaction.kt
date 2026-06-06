@@ -32,5 +32,6 @@ enum class TransactionCategory {
     CRYPTO,
     COMMITTED,
     DISCRETIONARY,
-    SAVINGS
+    SAVINGS,
+    ADSENSE
 }

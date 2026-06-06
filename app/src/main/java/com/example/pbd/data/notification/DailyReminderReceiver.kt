@@ -41,25 +41,38 @@ class DailyReminderReceiver : BroadcastReceiver() {
                 val startOfDay = cal.timeInMillis
 
                 val allTx = dao.getAllTransactions().first()
-                val todayExpenses = allTx.filter {
-                    it.type == TransactionType.EXPENSE && it.timestamp >= startOfDay
-                }
+                val todayTx = allTx.filter { it.timestamp >= startOfDay }
 
-                val totalSpent = todayExpenses.sumOf { it.baseAmountLKR }
-                val txCount = todayExpenses.size
-
-                if (txCount > 0) {
-                    NotificationHelper.notifyDailySummary(context, totalSpent, txCount)
+                if (todayTx.isEmpty()) {
+                    NotificationHelper.notifyDailyReminder(context)
 
                     // Persist to Notification Center
                     db.notificationDao().insert(
                         NotificationEntity(
                             id = UUID.randomUUID().toString(),
-                            title = "📊 Today's Spending Summary",
-                            message = "You made $txCount transaction${if (txCount == 1) "" else "s"} totalling LKR %,.0f today.".format(totalSpent),
-                            type = "DAILY_SUMMARY"
+                            title = "✍️ Log Your Expenses",
+                            message = "You haven't recorded any transactions today. Take a moment to log your expenses and stay on track!",
+                            type = "DAILY_REMINDER"
                         )
                     )
+                } else {
+                    val todayExpenses = todayTx.filter { it.type == TransactionType.EXPENSE }
+                    val totalSpent = todayExpenses.sumOf { it.baseAmountLKR }
+                    val txCount = todayExpenses.size
+
+                    if (txCount > 0) {
+                        NotificationHelper.notifyDailySummary(context, totalSpent, txCount)
+
+                        // Persist to Notification Center
+                        db.notificationDao().insert(
+                            NotificationEntity(
+                                id = UUID.randomUUID().toString(),
+                                title = "📊 Today's Spending Summary",
+                                message = "You made $txCount transaction${if (txCount == 1) "" else "s"} totalling LKR %,.0f today.".format(totalSpent),
+                                type = "DAILY_SUMMARY"
+                            )
+                        )
+                    }
                 }
             } catch (e: Exception) {
                 e.printStackTrace()

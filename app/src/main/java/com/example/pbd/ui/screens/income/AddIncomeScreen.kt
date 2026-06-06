@@ -1,6 +1,5 @@
 package com.example.pbd.ui.screens.income
 
-import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -37,6 +37,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -60,6 +64,10 @@ import org.koin.androidx.compose.koinViewModel
 import androidx.navigation.NavHostController
 import com.example.pbd.data.model.TransactionCategory
 import com.example.pbd.ui.theme.PBDTheme
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 
 private val DarkBackground = Color(0xFF0D0F1A)
 private val DarkCard       = Color(0xFF161929)
@@ -70,7 +78,11 @@ private val GradientStart = Color(0xFF7B61FF)
 private val GradientEnd = Color(0xFF00B4D8)
 
 private val incomeCurrencies = listOf("LKR", "USD", "USDT")
-private val incomeTypes = listOf("Salary", "Freelance", "Crypto")
+private val incomeTypes = listOf("Salary", "Freelance", "Crypto", "AdSense")
+
+enum class DateOption {
+    TODAY, YESTERDAY, OTHER
+}
 
 @Composable
 fun AddIncomeScreen(
@@ -130,14 +142,15 @@ fun AddIncomeScreen(
                     currency = currency
                 )
             },
-            onSaveIncome = { amount, currency, incomeType ->
+            onSaveIncome = { amount, currency, incomeType, timestamp ->
                 inputAmount = amount.toString()
                 inputCurrency = currency
                 viewModel.saveIncome(
                     amount = amount,
                     currency = currency,
                     category = incomeType.toTransactionCategory(),
-                    subCategory = incomeType
+                    subCategory = incomeType,
+                    timestamp = timestamp
                 )
             }
         )
@@ -199,16 +212,40 @@ fun AddIncomeScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddIncomeScreenContent(
     uiState: IncomeUiState = IncomeUiState(),
     onClose: () -> Unit = {},
     onFetchExchangeRate: (amount: Double, currency: String) -> Unit = { _, _ -> },
-    onSaveIncome: (amount: Double, currency: String, incomeType: String) -> Unit = { _, _, _ -> }
+    onSaveIncome: (amount: Double, currency: String, incomeType: String, timestamp: Long) -> Unit = { _, _, _, _ -> }
 ) {
     var amount by remember { mutableStateOf("") }
     var selectedCurrency by remember { mutableStateOf(incomeCurrencies.first()) }
     var selectedIncomeType by remember { mutableStateOf(incomeTypes.first()) }
+    
+    // Date state variables
+    var dateOption by remember { mutableStateOf(DateOption.TODAY) }
+    var customDateMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    val currentTimestamp = remember(dateOption, customDateMillis) {
+        when (dateOption) {
+            DateOption.TODAY -> System.currentTimeMillis()
+            DateOption.YESTERDAY -> {
+                val cal = Calendar.getInstance()
+                cal.add(Calendar.DAY_OF_YEAR, -1)
+                cal.timeInMillis
+            }
+            DateOption.OTHER -> customDateMillis
+        }
+    }
+
+    val formattedOtherDate = remember(customDateMillis) {
+        val sdf = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
+        sdf.format(Date(customDateMillis))
+    }
+
     val isLoading = uiState.isLoading
     val amountValue = amount.toDoubleOrNull()
 
@@ -241,6 +278,7 @@ private fun AddIncomeScreenContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 32.dp)
@@ -280,6 +318,107 @@ private fun AddIncomeScreenContent(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            // ── Date Selector ─────────────────────────────────────────────
+            Text(text = "Date", color = LabelGray, fontSize = 14.sp)
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Today Chip
+                val isToday = dateOption == DateOption.TODAY
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isToday) GradientStart else DarkCard)
+                        .border(1.dp, if (isToday) Color.Transparent else DarkBorder, RoundedCornerShape(12.dp))
+                        .clickable { dateOption = DateOption.TODAY },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Today",
+                        color = if (isToday) WhiteText else LabelGray,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                // Yesterday Chip
+                val isYesterday = dateOption == DateOption.YESTERDAY
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isYesterday) GradientStart else DarkCard)
+                        .border(1.dp, if (isYesterday) Color.Transparent else DarkBorder, RoundedCornerShape(12.dp))
+                        .clickable { dateOption = DateOption.YESTERDAY },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Yesterday",
+                        color = if (isYesterday) WhiteText else LabelGray,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                // Other Date Chip
+                val isOther = dateOption == DateOption.OTHER
+                Box(
+                    modifier = Modifier
+                        .weight(1.5f)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isOther) GradientStart else DarkCard)
+                        .border(1.dp, if (isOther) Color.Transparent else DarkBorder, RoundedCornerShape(12.dp))
+                        .clickable { 
+                            dateOption = DateOption.OTHER
+                            showDatePicker = true
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (isOther) formattedOtherDate else "Other...",
+                        color = if (isOther) WhiteText else LabelGray,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            }
+
+            // Material 3 Date Picker Dialog
+            if (showDatePicker) {
+                val datePickerState = rememberDatePickerState(
+                    initialSelectedDateMillis = customDateMillis
+                )
+                DatePickerDialog(
+                    onDismissRequest = { showDatePicker = false },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            datePickerState.selectedDateMillis?.let {
+                                customDateMillis = it
+                            }
+                            showDatePicker = false
+                        }) {
+                            Text("OK")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showDatePicker = false }) {
+                            Text("Cancel")
+                        }
+                    }
+                ) {
+                    DatePicker(state = datePickerState)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
             ConversionPreviewCard(
                 amount = amountValue,
                 currency = selectedCurrency,
@@ -311,7 +450,7 @@ private fun AddIncomeScreenContent(
                 isLoading = isLoading,
                 onClick = {
                     if (amountValue != null && amountValue > 0.0) {
-                        onSaveIncome(amountValue, selectedCurrency, selectedIncomeType)
+                        onSaveIncome(amountValue, selectedCurrency, selectedIncomeType, currentTimestamp)
                     }
                 }
             )
@@ -577,6 +716,7 @@ private fun String.toTransactionCategory(): TransactionCategory {
         "Salary" -> TransactionCategory.SALARY
         "Freelance" -> TransactionCategory.FREELANCE
         "Crypto" -> TransactionCategory.CRYPTO
+        "AdSense" -> TransactionCategory.ADSENSE
         else -> TransactionCategory.SALARY
     }
 }

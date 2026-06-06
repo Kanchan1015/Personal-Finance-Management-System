@@ -1,7 +1,7 @@
 package com.example.pbd.ui.screens.transactions
 
 import android.app.Application
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,6 +17,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import com.example.pbd.data.model.TransactionType
 import com.example.pbd.data.model.TransactionCategory
@@ -31,6 +34,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import android.view.WindowManager
+import android.os.Build
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -65,7 +72,7 @@ private val CardGradient = Brush.linearGradient(
 )
 
 enum class FilterPeriod {
-    ALL, TODAY, WEEK, MONTH
+    ALL, TODAY, WEEK, MONTH, CUSTOM
 }
 
 enum class SortFactor {
@@ -89,6 +96,21 @@ fun TransactionHistoryScreen(
     var selectedSortOrder by remember { mutableStateOf(SortOrder.DESCENDING) }
     var showFilterDialog by remember { mutableStateOf(false) }
 
+    // Month navigation calendar
+    var selectedMonthCalendar by remember { mutableStateOf(Calendar.getInstance()) }
+
+    // Custom date range state
+    var customStartDate by remember {
+        mutableStateOf(
+            Calendar.getInstance().apply {
+                add(Calendar.DAY_OF_YEAR, -7)
+            }.timeInMillis
+        )
+    }
+    var customEndDate by remember { mutableStateOf(System.currentTimeMillis()) }
+    var showCustomStartDatePicker by remember { mutableStateOf(false) }
+    var showCustomEndDatePicker by remember { mutableStateOf(false) }
+
     // Transaction detail/edit/delete state
     var selectedTransaction by remember { mutableStateOf<Transaction?>(null) }
     var showDetailDialog by remember { mutableStateOf(false) }
@@ -96,7 +118,7 @@ fun TransactionHistoryScreen(
     var showEditDialog by remember { mutableStateOf(false) }
 
     // Filter transactions based on selected tab and history mode (expense, income, or all)
-    val filteredTransactions = remember(transactions, selectedFilter, selectedSortFactor, selectedSortOrder) {
+    val filteredTransactions = remember(transactions, selectedFilter, selectedSortFactor, selectedSortOrder, selectedMonthCalendar, customStartDate, customEndDate) {
         val baseFiltered = when (mode) {
             "expense" -> transactions.filter { it.type == TransactionType.EXPENSE }
             "income" -> transactions.filter { it.type == TransactionType.INCOME }
@@ -122,9 +144,26 @@ fun TransactionHistoryScreen(
             FilterPeriod.MONTH -> {
                 baseFiltered.filter {
                     val txCal = Calendar.getInstance().apply { timeInMillis = it.timestamp }
-                    txCal.get(Calendar.YEAR) == calendar.get(Calendar.YEAR) &&
-                            txCal.get(Calendar.MONTH) == calendar.get(Calendar.MONTH)
+                    txCal.get(Calendar.YEAR) == selectedMonthCalendar.get(Calendar.YEAR) &&
+                            txCal.get(Calendar.MONTH) == selectedMonthCalendar.get(Calendar.MONTH)
                 }
+            }
+            FilterPeriod.CUSTOM -> {
+                val startCal = Calendar.getInstance().apply {
+                    timeInMillis = customStartDate
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                val endCal = Calendar.getInstance().apply {
+                    timeInMillis = customEndDate
+                    set(Calendar.HOUR_OF_DAY, 23)
+                    set(Calendar.MINUTE, 59)
+                    set(Calendar.SECOND, 59)
+                    set(Calendar.MILLISECOND, 999)
+                }
+                baseFiltered.filter { it.timestamp in startCal.timeInMillis..endCal.timeInMillis }
             }
         }
 
@@ -191,6 +230,100 @@ fun TransactionHistoryScreen(
                 selected = selectedFilter,
                 onSelectedChange = { selectedFilter = it }
             )
+
+            if (selectedFilter == FilterPeriod.MONTH) {
+                Spacer(modifier = Modifier.height(16.dp))
+                MonthNavigationRow(
+                    calendar = selectedMonthCalendar,
+                    onPreviousMonth = {
+                        selectedMonthCalendar = (selectedMonthCalendar.clone() as Calendar).apply {
+                            add(Calendar.MONTH, -1)
+                        }
+                    },
+                    onNextMonth = {
+                        selectedMonthCalendar = (selectedMonthCalendar.clone() as Calendar).apply {
+                            add(Calendar.MONTH, 1)
+                        }
+                    }
+                )
+            }
+
+            if (selectedFilter == FilterPeriod.CUSTOM) {
+                Spacer(modifier = Modifier.height(16.dp))
+                val startLabel = remember(customStartDate) {
+                    SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(Date(customStartDate))
+                }
+                val endLabel = remember(customEndDate) {
+                    SimpleDateFormat("MMM dd, yyyy", Locale.getDefault()).format(Date(customEndDate))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(CardDark)
+                            .border(1.dp, DarkBorder, RoundedCornerShape(12.dp))
+                            .clickable { showCustomStartDatePicker = true }
+                            .padding(vertical = 12.dp, horizontal = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = "From: $startLabel", color = TextWhite, fontSize = 13.sp)
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(CardDark)
+                            .border(1.dp, DarkBorder, RoundedCornerShape(12.dp))
+                            .clickable { showCustomEndDatePicker = true }
+                            .padding(vertical = 12.dp, horizontal = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(text = "To: $endLabel", color = TextWhite, fontSize = 13.sp)
+                    }
+                }
+            }
+
+            if (showCustomStartDatePicker) {
+                val datePickerState = rememberDatePickerState(initialSelectedDateMillis = customStartDate)
+                DatePickerDialog(
+                    onDismissRequest = { showCustomStartDatePicker = false },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            datePickerState.selectedDateMillis?.let { customStartDate = it }
+                            showCustomStartDatePicker = false
+                        }) { Text("OK") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showCustomStartDatePicker = false }) { Text("Cancel") }
+                    }
+                ) {
+                    DatePicker(state = datePickerState)
+                }
+            }
+
+            if (showCustomEndDatePicker) {
+                val datePickerState = rememberDatePickerState(initialSelectedDateMillis = customEndDate)
+                DatePickerDialog(
+                    onDismissRequest = { showCustomEndDatePicker = false },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            datePickerState.selectedDateMillis?.let { customEndDate = it }
+                            showCustomEndDatePicker = false
+                        }) { Text("OK") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showCustomEndDatePicker = false }) { Text("Cancel") }
+                    }
+                ) {
+                    DatePicker(state = datePickerState)
+                }
+            }
 
             Spacer(modifier = Modifier.height(24.dp))
 
@@ -522,9 +655,10 @@ private fun FilterTabs(
                         FilterPeriod.TODAY -> "Today"
                         FilterPeriod.WEEK -> "Week"
                         FilterPeriod.MONTH -> "Month"
+                        FilterPeriod.CUSTOM -> "Custom"
                     },
                     color = textColor,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
                 )
             }
@@ -661,6 +795,7 @@ fun TransactionDetailDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        DialogEffects()
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -799,7 +934,7 @@ fun TransactionDetailDialog(
                     if (transaction.note.isNotBlank()) {
                         HorizontalDivider(color = DarkBorder, thickness = 0.5.dp)
                         DetailRow(
-                            icon = Icons.Default.Notes,
+                            icon = Icons.AutoMirrored.Filled.Notes,
                             label = "Note",
                             value = transaction.note
                         )
@@ -937,6 +1072,7 @@ fun DeleteConfirmationDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    DialogEffects()
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = CardDark,
@@ -1022,7 +1158,7 @@ fun EditTransactionDialog(
     var note by remember { mutableStateOf(transaction.note) }
 
     // Subcategory state
-    val incomeSubCategories = listOf("Salary", "Freelance", "Crypto")
+    val incomeSubCategories = listOf("Salary", "Freelance", "Crypto", "AdSense")
     var selectedExpenseSub by remember {
         mutableStateOf(
             expenseSubCategories.find { it.label.equals(transaction.subCategory, ignoreCase = true) }
@@ -1058,6 +1194,7 @@ fun EditTransactionDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        DialogEffects()
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1193,13 +1330,13 @@ fun EditTransactionDialog(
                         }
                     }
                 } else {
-                    // Expense subcategory grid — mirrors AddExpenseScreen layout
+                    // Expense subcategory grid — 5 columns, evenly spaced
                     val rows = expenseSubCategories.chunked(5)
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         rows.forEach { rowItems ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 rowItems.forEach { subCat ->
                                     val isSelected = subCat.label == selectedExpenseSub.label
@@ -1207,12 +1344,13 @@ fun EditTransactionDialog(
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         modifier = Modifier
-                                            .width(56.dp)
+                                            .weight(1f)
                                             .clickable { selectedExpenseSub = subCat }
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(48.dp)
+                                                .fillMaxWidth()
+                                                .aspectRatio(1f)
                                                 .clip(RoundedCornerShape(13.dp))
                                                 .background(if (isSelected) activeColor else CardDarker)
                                                 .border(
@@ -1234,9 +1372,15 @@ fun EditTransactionDialog(
                                             text = subCat.label,
                                             color = if (isSelected) activeColor else TextSecondary,
                                             fontSize = 10.sp,
-                                            maxLines = 1
+                                            maxLines = 1,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.fillMaxWidth()
                                         )
                                     }
+                                }
+                                // Fill remaining slots if row is shorter than 5
+                                repeat(5 - rowItems.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
                         }
@@ -1444,6 +1588,7 @@ fun FilterSortDialog(
     var selectedFactor by remember { mutableStateOf(currentFactor) }
     var selectedOrder by remember { mutableStateOf(currentOrder) }
 
+    DialogEffects()
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = CardDark,
@@ -1624,6 +1769,7 @@ private fun getCategoryMeta(subCategory: String): Pair<ImageVector, Color> {
         "salary"        -> Icons.Default.Work to Color(0xFF4CAF50) // Green
         "freelance"     -> Icons.Default.Computer to Color(0xFF00B4D8) // Blue/Cyan
         "crypto"        -> Icons.Default.AccountBalanceWallet to Color(0xFFFF9800) // Orange
+        "adsense"       -> Icons.Default.Language to Color(0xFF00B4D8) // Blue/Cyan
         else            -> Icons.Default.MoreHoriz to Color(0xFF8C91A5) // Slate Gray
     }
 }
@@ -1642,3 +1788,98 @@ private fun getExpenseCategoryColor(subCategory: String): Color {
         else            -> Color(0xFF7B61FF)
     }
 }
+
+@Composable
+fun MonthNavigationRow(
+    calendar: Calendar,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val monthYearFormat = remember(calendar) {
+        SimpleDateFormat("MMMM yyyy", Locale.getDefault())
+    }
+    val displayText = remember(calendar) {
+        monthYearFormat.format(calendar.time)
+    }
+
+    var previousTime by remember { mutableStateOf(calendar.timeInMillis) }
+    val isForward = calendar.timeInMillis > previousTime
+
+    LaunchedEffect(calendar.timeInMillis) {
+        previousTime = calendar.timeInMillis
+    }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(CardDark)
+            .border(1.dp, DarkBorder, RoundedCornerShape(12.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onPreviousMonth) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                contentDescription = "Previous Month",
+                tint = TextWhite
+            )
+        }
+        
+        AnimatedContent(
+            targetState = displayText,
+            transitionSpec = {
+                if (isForward) {
+                    (slideInHorizontally { width -> width } + fadeIn() togetherWith
+                     slideOutHorizontally { width -> -width } + fadeOut())
+                } else {
+                    (slideInHorizontally { width -> -width } + fadeIn() togetherWith
+                     slideOutHorizontally { width -> width } + fadeOut())
+                }.using(
+                    SizeTransform(clip = false)
+                )
+            },
+            label = "monthAnimation"
+        ) { targetText ->
+            Text(
+                text = targetText,
+                color = TextWhite,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp
+            )
+        }
+
+        IconButton(onClick = onNextMonth) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = "Next Month",
+                tint = TextWhite
+            )
+        }
+    }
+}
+
+@Composable
+fun DialogEffects() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        try {
+            val parent = view.parent
+            val window = (parent as? DialogWindowProvider)?.window
+            if (window != null) {
+                window.setDimAmount(0.85f)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    window.attributes = window.attributes.apply {
+                        blurBehindRadius = 45
+                    }
+                }
+            }
+        } catch (e: Throwable) {
+            // Guard against runtime exceptions from casting or setting window properties on certain devices
+        }
+        onDispose {}
+    }
+}

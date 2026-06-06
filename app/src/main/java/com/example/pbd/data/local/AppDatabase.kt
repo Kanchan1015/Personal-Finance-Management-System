@@ -16,7 +16,7 @@ import com.example.pbd.data.model.NotificationEntity
 // v4 → v5: added 'notifications' table for in-app Notification Center
 @Database(
     entities = [Transaction::class, RecurringExpense::class, NotificationEntity::class],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 @TypeConverters(Converters::class)

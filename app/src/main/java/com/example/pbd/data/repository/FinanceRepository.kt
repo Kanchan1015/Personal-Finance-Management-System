@@ -8,6 +8,7 @@ import com.example.pbd.data.model.ExchangeRateResponse
 import com.example.pbd.data.model.NotificationEntity
 import com.example.pbd.data.model.RecurringExpense
 import com.example.pbd.data.model.Transaction
+import com.example.pbd.data.model.TransactionCategory
 import com.example.pbd.data.model.TransactionType
 import com.example.pbd.data.notification.NotificationHelper
 import com.example.pbd.data.notification.NotificationPreferences
@@ -233,12 +234,16 @@ class FinanceRepository(
                     Transaction(
                         id = doc.id,
                         userId = doc.getString("userId") ?: "",
-                        type = TransactionType.valueOf(typeStr),
+                        // Safe enum lookup — valueOf() throws if the stored string doesn't match
+                        // any enum constant (e.g. legacy values, typos, or newly-added variants).
+                        type = TransactionType.entries.find { it.name == typeStr }
+                            ?: TransactionType.EXPENSE,
                         amount = doc.getDouble("amount") ?: 0.0,
                         currency = doc.getString("currency") ?: "LKR",
                         exchangeRate = doc.getDouble("exchangeRate") ?: 1.0,
                         baseAmountLKR = doc.getDouble("baseAmountLKR") ?: 0.0,
-                        category = com.example.pbd.data.model.TransactionCategory.valueOf(catStr),
+                        category = TransactionCategory.entries.find { it.name == catStr }
+                            ?: TransactionCategory.DISCRETIONARY,
                         subCategory = doc.getString("subCategory") ?: "",
                         note = doc.getString("note") ?: "",
                         timestamp = doc.getLong("timestamp") ?: 0L,
@@ -329,7 +334,9 @@ class FinanceRepository(
 
                 // Advance to the next scheduled execution
                 cal.timeInMillis = nextExecution
-                if (recurring.interval == "WEEKLY") {
+                if (recurring.interval == "DAILY") {
+                    cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+                } else if (recurring.interval == "WEEKLY") {
                     cal.add(java.util.Calendar.DAY_OF_YEAR, 7)
                 } else {
                     cal.add(java.util.Calendar.MONTH, 1)

@@ -63,7 +63,9 @@ class ExpenseViewModel(private val repository: FinanceRepository, private val au
                 if (isRecurring) {
                     val cal = Calendar.getInstance()
                     cal.timeInMillis = timestamp
-                    if (recurringInterval == "WEEKLY") {
+                    if (recurringInterval == "DAILY") {
+                        cal.add(Calendar.DAY_OF_YEAR, 1)
+                    } else if (recurringInterval == "WEEKLY") {
                         cal.add(Calendar.DAY_OF_YEAR, 7)
                     } else {
                         cal.add(Calendar.MONTH, 1)

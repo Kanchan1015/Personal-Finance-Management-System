@@ -17,6 +17,7 @@ import com.example.pbd.ui.screens.expense.AddExpenseScreen
 import com.example.pbd.ui.screens.notifications.NotificationCenterScreen
 import com.example.pbd.ui.screens.profile.ProfileScreen
 import com.example.pbd.ui.screens.transactions.TransactionHistoryScreen
+import com.example.pbd.ui.screens.dashboard.SpendingBreakdownScreen
 
 @Composable
 fun AppNavigation(navController: NavHostController) {
@@ -69,6 +70,9 @@ fun AppNavigation(navController: NavHostController) {
         }
         composable(Screen.NotificationCenter.route) {
             NotificationCenterScreen(navController = navController)
+        }
+        composable(Screen.SpendingBreakdown.route) {
+            SpendingBreakdownScreen(navController = navController)
         }
     }
 }
